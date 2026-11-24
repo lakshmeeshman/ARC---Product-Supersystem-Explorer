@@ -2,6 +2,16 @@ export interface Product {
   id: string;
   name: string;
   bulk: string;
+  brand?: string;
+  technologyGroup?: string;
+  businessLine?: string;
+  platform?: string;
+  subPlatform?: string;
+  segment?: string;
+  status?: 'Active' | 'Removed';
+  isAddition?: boolean;
+  sourceSheet?: string;
+  remarks?: string;
   packageCount: number;
   packages: string[];
 }
@@ -10,6 +20,8 @@ export interface PackageProductRef {
   id: string;
   name: string;
   bulk: string;
+  status?: 'Active' | 'Removed';
+  isAddition?: boolean;
 }
 
 export type CategoryType = 'Super System' | 'Package' | 'Other' | 'Package / Supersystem';
@@ -28,6 +40,7 @@ export interface Relationship {
   bulk: string;
   packageId: string;
   packageName: string;
+  status?: 'Active' | 'Removed';
 }
 
 export interface Discrepancy {
@@ -48,11 +61,16 @@ export interface ValidationReport {
   zeroRelProducts: number;
   zeroProdPackages: number;
   duplicateRelationships: number;
+  unmappedCount?: number;
   discrepancies: Discrepancy[];
 }
 
 export interface ExplorerStats {
   totalProducts: number;
+  activeProducts?: number;
+  masterActiveProducts?: number;
+  additionsProducts?: number;
+  removedProducts?: number;
   totalPackages: number;
   totalRelationships: number;
   mostConnectedProduct: {
@@ -70,6 +88,9 @@ export interface ExplorerStats {
 }
 
 export interface ExplorerData {
+  sourceFile?: string;
+  sourceSheets?: string[];
+  sourceSheet?: string;
   stats: ExplorerStats;
   products: Product[];
   packages: PackageItem[];
@@ -78,3 +99,4 @@ export interface ExplorerData {
 }
 
 export type ActiveTab = 'overview' | 'products' | 'packages';
+export type ProductStatusFilter = 'All' | 'Active' | 'Additions' | 'Removed';

@@ -4,14 +4,13 @@ import { StatCard } from '../components/StatCard';
 import {
   Box,
   Layers,
-  Search,
   ArrowRight,
   TrendingUp,
   Award,
   Sparkles,
   Link2,
   PieChart,
-  CheckCircle2,
+  PlusCircle,
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -37,9 +36,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .sort((a, b) => b.productCount - a.productCount)
     .slice(0, 5);
 
-  const superSystemsCount = packages.filter((p) => p.category === 'Super System').length;
-  const packagesCount = packages.filter((p) => p.category === 'Package').length;
-  const otherCount = packages.filter((p) => p.category === 'Other').length;
+  const activeCount = stats.activeProducts ?? products.filter((p) => p.status === 'Active').length;
+  const additionsCount = stats.additionsProducts ?? products.filter((p) => p.isAddition).length;
+  const removedCount = stats.removedProducts ?? products.filter((p) => p.status === 'Removed').length;
 
   return (
     <div className="space-y-10 py-6">
@@ -60,11 +59,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </h1>
 
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed font-medium">
-            Explore Archroma's product portfolio and discover which products belong to each Package or Supersystem — and vice versa.
+            Explore Archroma's unified portfolio across the Master List and Changelog Additions. Discover mapped Packages, Supersystems, Brands, and Technology Groups.
           </p>
         </div>
 
-        {/* Primary Action Cards Grid (Section 8 Requirements) */}
+        {/* Primary Action Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 relative z-10">
           
           {/* CARD 1: Find Packages from a Product */}
@@ -87,12 +86,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </h2>
 
               <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                Search for a product and instantly see all Packages and Supersystems it belongs to.
+                Search across all {products.length} products by description, Brand, or Bulk code to see all mapped Packages.
               </p>
             </div>
 
             <div className="mt-6 flex items-center text-xs font-bold text-teal-300 group-hover:text-white transition-colors">
-              <span>Explore Products</span>
+              <span>Explore Products ({products.length})</span>
               <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
             </div>
           </div>
@@ -108,21 +107,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <Layers className="w-6 h-6" />
                 </div>
                 <span className="text-xs font-bold text-indigo-300 uppercase tracking-wider">
-                  Package → Product
+                  Package → Products
                 </span>
               </div>
 
               <h2 className="text-xl font-extrabold text-white group-hover:text-indigo-300 transition-colors">
-                Find Products from a Package
+                Find Products in a Package
               </h2>
 
               <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                Select a Package or Supersystem and discover all products included in it.
+                Explore all {packages.length} Packages and Supersystems, inspect mapped items, and export formatted CSVs.
               </p>
             </div>
 
             <div className="mt-6 flex items-center text-xs font-bold text-indigo-300 group-hover:text-white transition-colors">
-              <span>Explore Packages</span>
+              <span>Explore Packages ({packages.length})</span>
               <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
             </div>
           </div>
@@ -130,21 +129,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* KPI Section (Section 9 Requirements) */}
+      {/* KPI Section */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-teal-600" />
             Portfolio Metrics & Highlights
           </h2>
-          <span className="text-xs text-slate-500 font-medium">Source: Excel Matrix (Validated)</span>
+          <span className="text-xs text-slate-500 font-medium font-mono">
+            Source: Master List + Changelog Additions (Validated)
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard
             title="Total Products"
             value={stats.totalProducts}
-            subtitle="606 Unique Portfolio Items"
+            subtitle={`${activeCount} Active (${additionsCount} Additions) · ${removedCount} Removed`}
             icon={Box}
             iconBgColor="bg-teal-50"
             iconColor="text-teal-700"
@@ -154,7 +155,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <StatCard
             title="Packages & Supersystems"
             value={stats.totalPackages}
-            subtitle="53 Target Categories"
+            subtitle="65 Target Portfolios"
             icon={Layers}
             iconBgColor="bg-indigo-50"
             iconColor="text-indigo-700"
@@ -163,8 +164,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           />
           <StatCard
             title="Total Relationships"
-            value={stats.totalRelationships}
-            subtitle="1,139 Verified Mappings"
+            value={stats.totalRelationships.toLocaleString()}
+            subtitle="Verified Mappings"
             icon={Link2}
             iconBgColor="bg-emerald-50"
             iconColor="text-emerald-700"
@@ -233,15 +234,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   }}
                   className="p-3 bg-slate-50 hover:bg-teal-50/50 rounded-xl border border-slate-200/70 hover:border-teal-200 cursor-pointer transition-all flex items-center justify-between group"
                 >
-                  <div>
-                    <div className="text-sm font-bold text-slate-800 group-hover:text-teal-800">
-                      {p.name}
+                  <div className="min-w-0 pr-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-800 group-hover:text-teal-800 truncate">
+                        {p.name}
+                      </span>
+                      {p.isAddition ? (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-100 text-indigo-900 shrink-0">
+                          New Addition
+                        </span>
+                      ) : p.status === 'Removed' ? (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0">
+                          Removed
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
+                          Active
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-slate-500 font-mono mt-0.5">
-                      Bulk: {p.bulk}
+                      Bulk: {p.bulk} {p.brand ? `· Brand: ${p.brand}` : ''}
                     </div>
                   </div>
-                  <div className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono">
+                  <div className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono shrink-0">
                     {p.packageCount} Packages
                   </div>
                 </div>
@@ -276,8 +292,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   }}
                   className="p-3 bg-slate-50 hover:bg-indigo-50/50 rounded-xl border border-slate-200/70 hover:border-indigo-200 cursor-pointer transition-all flex items-center justify-between group"
                 >
-                  <div>
-                    <div className="text-sm font-bold text-slate-800 group-hover:text-indigo-800">
+                  <div className="min-w-0 pr-3">
+                    <div className="text-sm font-bold text-slate-800 group-hover:text-indigo-800 truncate">
                       {pkg.name}
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
@@ -288,7 +304,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </span>
                     </div>
                   </div>
-                  <div className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold font-mono">
+                  <div className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold font-mono shrink-0">
                     {pkg.productCount} Products
                   </div>
                 </div>

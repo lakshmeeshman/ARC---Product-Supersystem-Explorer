@@ -27,7 +27,11 @@ export const DataTable: React.FC<DataTableProps> = ({
     let result = products.filter((p) => {
       if (!searchTerm.trim()) return true;
       const q = searchTerm.toLowerCase().trim();
-      return p.name.toLowerCase().includes(q) || p.bulk.toLowerCase().includes(q);
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.bulk.toLowerCase().includes(q) ||
+        (p.status && p.status.toLowerCase().includes(q))
+      );
     });
 
     result.sort((a, b) => {
@@ -118,20 +122,21 @@ export const DataTable: React.FC<DataTableProps> = ({
               </th>
               <th
                 onClick={() => handleSort('bulk')}
-                className="py-3 px-4 sm:px-6 cursor-pointer hover:bg-slate-200/50 transition-colors select-none w-44"
+                className="py-3 px-4 sm:px-6 cursor-pointer hover:bg-slate-200/50 transition-colors select-none w-36"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Bulk Code</span>
                   <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                 </div>
               </th>
+              <th className="py-3 px-4 sm:px-6 w-28 text-center">Status</th>
               <th className="py-3 px-4 sm:px-6 text-right w-24">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
             {paginatedProducts.length === 0 ? (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-slate-500 text-sm">
+                <td colSpan={5} className="py-8 text-center text-slate-500 text-sm">
                   No products matched <span className="font-semibold">"{searchTerm}"</span>
                 </td>
               </tr>
@@ -154,9 +159,20 @@ export const DataTable: React.FC<DataTableProps> = ({
                       </div>
                     </td>
                     <td className="py-3.5 px-4 sm:px-6 font-mono text-xs text-slate-600">
-                      <span className="bg-slate-100 group-hover:bg-teal-100/60 px-2 py-1 rounded text-slate-800 transition-colors">
+                      <span className="bg-slate-100 group-hover:bg-teal-100/60 px-2 py-1 rounded text-slate-800 transition-colors font-bold">
                         {p.bulk}
                       </span>
+                    </td>
+                    <td className="py-3.5 px-4 sm:px-6 text-center">
+                      {p.status === 'Removed' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                          Removed
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                          Active
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 sm:px-6 text-right">
                       <span className="text-xs font-semibold text-teal-600 opacity-0 group-hover:opacity-100 transition-opacity">

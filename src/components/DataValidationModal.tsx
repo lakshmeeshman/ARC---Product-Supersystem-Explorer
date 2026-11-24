@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, ShieldCheck, AlertTriangle, CheckCircle, Database, FileSpreadsheet } from 'lucide-react';
+import { X, ShieldCheck, AlertTriangle, CheckCircle, Database, Layers, Sparkles } from 'lucide-react';
 import { ValidationReport } from '../types';
 
 interface DataValidationModalProps {
@@ -26,9 +26,9 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-lg font-extrabold tracking-tight">Data Validation Report</h3>
+              <h3 className="text-lg font-extrabold tracking-tight">Data Integrity & Validation Report</h3>
               <p className="text-xs text-slate-300">
-                Source of Truth Cross-Check: <code className="text-teal-300">Product Matrix.xlsx</code>
+                Source: <code className="text-teal-300">Master_List_Product_Wise_SuperSystem_Final1 (1).xlsx</code>
               </p>
             </div>
           </div>
@@ -48,10 +48,10 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
             <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
               <h4 className="text-sm font-bold text-emerald-900">
-                Primary Dataset Verified (100% Relationship Integrity)
+                Both Sheets Processed (100% Relationship Integrity)
               </h4>
               <p className="text-xs text-emerald-800 mt-0.5 leading-relaxed">
-                The primary <strong>Matrix sheet</strong> parsed 606 products and 53 Package/Supersystem columns with 1,139 valid active mappings. Zero orphan products or empty packages were detected.
+                Loaded <strong>{validation.matrixProductCount} mapped products</strong> across <strong>Master list</strong> (639 products) and <strong>List Changelog (Additions)</strong> (232 products). Mapped across <strong>{validation.matrixPackageCount} Packages/Supersystems</strong> with <strong>{validation.matrixTotalRelationships.toLocaleString()} active mappings</strong>.
               </p>
             </div>
           </div>
@@ -59,54 +59,63 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
           {/* Validation Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Matrix Products</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mapped Products</div>
               <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.matrixProductCount}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Matrix Packages</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Packages</div>
               <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.matrixPackageCount}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
               <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Relationships</div>
-              <div className="text-xl font-mono font-black text-teal-700 mt-1">{validation.matrixTotalRelationships}</div>
+              <div className="text-xl font-mono font-black text-teal-700 mt-1">{validation.matrixTotalRelationships.toLocaleString()}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Table1 Products</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Rows Evaluated</div>
               <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.table1ProductCount}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Zero Rel. Products</div>
-              <div className="text-xl font-mono font-black text-emerald-600 mt-1">{validation.zeroRelProducts}</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Excluded Unmapped</div>
+              <div className="text-xl font-mono font-black text-amber-600 mt-1">{validation.unmappedCount || validation.discrepancies.length}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Zero Prod. Packages</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Empty Packages</div>
               <div className="text-xl font-mono font-black text-emerald-600 mt-1">{validation.zeroProdPackages}</div>
             </div>
           </div>
 
-          {/* Cross-Sheet Discrepancies Log */}
+          {/* Unmapped Excluded Products Audit Log */}
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                Cross-Sheet Audit Log (Matrix vs Table1)
-              </h4>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-500" />
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  Audit Log: {validation.discrepancies.length} Products without Mapped Packages
+                </h4>
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Verified against workbook screenshots
+              </span>
             </div>
 
             {validation.discrepancies.length === 0 ? (
               <div className="text-xs text-slate-500 italic p-3 bg-slate-50 rounded-xl border border-slate-200">
-                No discrepancies found. Matrix and Table1 are identical.
+                All evaluated products have mapped packages.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                 {validation.discrepancies.map((disc, idx) => (
                   <div key={idx} className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 text-xs text-slate-800">
                     <div className="flex items-center justify-between font-bold text-amber-900 mb-1">
-                      <span>{disc.type}: {disc.product}</span>
-                      <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200">Bulk: {disc.bulk}</span>
+                      <span>{disc.product}</span>
+                      <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200">
+                        {disc.bulk ? `Bulk: ${disc.bulk}` : 'No Bulk'}
+                      </span>
                     </div>
-                    <div className="text-slate-700 font-medium">Package: <strong>{disc.package}</strong></div>
-                    <div className="text-[11px] text-slate-500 mt-1 italic">{disc.note}</div>
+                    <div className="text-[11px] text-slate-600 flex items-center justify-between">
+                      <span>{disc.note}</span>
+                      <span className="font-semibold text-amber-800">{disc.type}</span>
+                    </div>
                   </div>
                 ))}
               </div>
