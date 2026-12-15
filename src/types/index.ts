@@ -1,3 +1,5 @@
+export type ProductStatus = 'In system' | 'Addition' | 'Active' | 'Removed';
+
 export interface Product {
   id: string;
   name: string;
@@ -8,7 +10,7 @@ export interface Product {
   platform?: string;
   subPlatform?: string;
   segment?: string;
-  status?: 'Active' | 'Removed';
+  status?: ProductStatus;
   isAddition?: boolean;
   sourceSheet?: string;
   remarks?: string;
@@ -20,7 +22,7 @@ export interface PackageProductRef {
   id: string;
   name: string;
   bulk: string;
-  status?: 'Active' | 'Removed';
+  status?: ProductStatus;
   isAddition?: boolean;
 }
 
@@ -30,6 +32,9 @@ export interface PackageItem {
   id: string;
   name: string;
   category: CategoryType;
+  mainPlatform?: string;
+  inSystemCount?: number;
+  additionCount?: number;
   productCount: number;
   products: PackageProductRef[];
 }
@@ -40,7 +45,7 @@ export interface Relationship {
   bulk: string;
   packageId: string;
   packageName: string;
-  status?: 'Active' | 'Removed';
+  status?: ProductStatus;
 }
 
 export interface Discrepancy {
@@ -67,10 +72,13 @@ export interface ValidationReport {
 
 export interface ExplorerStats {
   totalProducts: number;
+  inSystemProducts?: number;
   activeProducts?: number;
   masterActiveProducts?: number;
   additionsProducts?: number;
   removedProducts?: number;
+  mappedProducts?: number;
+  unassignedProducts?: number;
   totalPackages: number;
   totalRelationships: number;
   mostConnectedProduct: {
@@ -99,4 +107,4 @@ export interface ExplorerData {
 }
 
 export type ActiveTab = 'overview' | 'products' | 'packages';
-export type ProductStatusFilter = 'All' | 'Active' | 'Additions' | 'Removed';
+export type ProductStatusFilter = 'All' | 'In system' | 'Addition' | 'Not assigned';

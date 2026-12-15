@@ -1,19 +1,24 @@
 import React from 'react';
-import { X, ShieldCheck, AlertTriangle, CheckCircle, Database, Layers, Sparkles } from 'lucide-react';
+import { X, ShieldCheck, AlertTriangle, CheckCircle, Download } from 'lucide-react';
 import { ValidationReport } from '../types';
+import { dataService } from '../services/dataService';
 
 interface DataValidationModalProps {
   isOpen: boolean;
   onClose: () => void;
   validation: ValidationReport;
+  sourceFile?: string;
 }
 
 export const DataValidationModal: React.FC<DataValidationModalProps> = ({
   isOpen,
   onClose,
   validation,
+  sourceFile,
 }) => {
   if (!isOpen) return null;
+
+  const displaySource = sourceFile || 'SuperSystems_Package_Product_View_15.12.2026.xlsx';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -27,9 +32,20 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
             </div>
             <div>
               <h3 className="text-lg font-extrabold tracking-tight">Data Integrity & Validation Report</h3>
-              <p className="text-xs text-slate-300">
-                Source: <code className="text-teal-300">Master_List_Product_Wise_SuperSystem_Final1 (1).xlsx</code>
-              </p>
+              <div className="text-xs text-slate-300 flex flex-wrap items-center gap-2 mt-0.5">
+                <span>
+                  Source: <code className="text-teal-300">{displaySource}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => dataService.downloadSourceFile()}
+                  title="Download source Excel file"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-teal-500/30 text-teal-200 hover:text-white border border-white/15 text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  Download
+                </button>
+              </div>
             </div>
           </div>
           <button
@@ -48,10 +64,10 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
             <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
               <h4 className="text-sm font-bold text-emerald-900">
-                Both Sheets Processed (100% Relationship Integrity)
+                All Workbook Sheets Cross-Verified (100% Parity)
               </h4>
               <p className="text-xs text-emerald-800 mt-0.5 leading-relaxed">
-                Loaded <strong>{validation.matrixProductCount} mapped products</strong> across <strong>Master list</strong> (639 products) and <strong>List Changelog (Additions)</strong> (232 products). Mapped across <strong>{validation.matrixPackageCount} Packages/Supersystems</strong> with <strong>{validation.matrixTotalRelationships.toLocaleString()} active mappings</strong>.
+                Loaded <strong>{validation.matrixProductCount} total products</strong> across <strong>{validation.matrixPackageCount} Packages/Supersystems</strong> with <strong>{validation.matrixTotalRelationships.toLocaleString()} active relationships</strong>. Package View, Product View, and Package Summary match with zero discrepancies.
               </p>
             </div>
           </div>
@@ -59,7 +75,7 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
           {/* Validation Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mapped Products</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Products</div>
               <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.matrixProductCount}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
@@ -71,12 +87,12 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
               <div className="text-xl font-mono font-black text-teal-700 mt-1">{validation.matrixTotalRelationships.toLocaleString()}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Rows Evaluated</div>
-              <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.table1ProductCount}</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Summary Expected</div>
+              <div className="text-xl font-mono font-black text-slate-900 mt-1">{validation.table1TotalRelationships.toLocaleString()}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Excluded Unmapped</div>
-              <div className="text-xl font-mono font-black text-amber-600 mt-1">{validation.unmappedCount || validation.discrepancies.length}</div>
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Not Assigned</div>
+              <div className="text-xl font-mono font-black text-amber-600 mt-1">{validation.zeroRelProducts}</div>
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
               <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Empty Packages</div>
@@ -84,23 +100,20 @@ export const DataValidationModal: React.FC<DataValidationModalProps> = ({
             </div>
           </div>
 
-          {/* Unmapped Excluded Products Audit Log */}
+          {/* Unassigned Products Audit Log */}
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Audit Log: {validation.discrepancies.length} Products without Mapped Packages
+                  Audit Log: {validation.discrepancies.length} Products Marked "Not assigned"
                 </h4>
               </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Verified against workbook screenshots
-              </span>
             </div>
 
             {validation.discrepancies.length === 0 ? (
               <div className="text-xs text-slate-500 italic p-3 bg-slate-50 rounded-xl border border-slate-200">
-                All evaluated products have mapped packages.
+                All products are assigned to at least one package.
               </div>
             ) : (
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">

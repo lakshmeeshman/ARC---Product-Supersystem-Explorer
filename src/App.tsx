@@ -120,8 +120,22 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-slate-400">
-            <span>Source of Truth: <strong className="text-slate-700 font-mono">Product Matrix.xlsx</strong></span>
+          <div className="flex flex-wrap items-center gap-4 text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              Source of Truth:
+              <button
+                type="button"
+                onClick={() => {
+                  dataService.downloadSourceFile();
+                  showToast(`Downloading ${explorerData.sourceFile || 'SuperSystems_Package_Product_View_15.12.2026.xlsx'}`);
+                }}
+                title="Download source Excel file"
+                className="inline-flex items-center gap-1 text-slate-700 hover:text-teal-700 font-bold font-mono underline decoration-slate-300 hover:decoration-teal-500 underline-offset-2 transition-colors cursor-pointer"
+              >
+                <span>{explorerData.sourceFile || 'SuperSystems_Package_Product_View_15.12.2026.xlsx'}</span>
+                <Download className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              </button>
+            </span>
             <span>•</span>
             <button
               onClick={() => dataService.exportAllRelationshipsCSV()}
@@ -147,6 +161,7 @@ export const App: React.FC = () => {
         isOpen={isValidationModalOpen}
         onClose={() => setIsValidationModalOpen(false)}
         validation={explorerData.validation}
+        sourceFile={explorerData.sourceFile}
       />
 
       {/* Global Toast Notification */}

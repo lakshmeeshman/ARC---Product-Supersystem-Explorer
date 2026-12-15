@@ -35,8 +35,8 @@ export const DataTable: React.FC<DataTableProps> = ({
     });
 
     result.sort((a, b) => {
-      let valA = a[sortField].toLowerCase();
-      let valB = b[sortField].toLowerCase();
+      const valA = a[sortField].toLowerCase();
+      const valB = b[sortField].toLowerCase();
       if (sortOrder === 'asc') {
         return valA.localeCompare(valB, undefined, { numeric: true });
       } else {
@@ -76,7 +76,7 @@ export const DataTable: React.FC<DataTableProps> = ({
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Filter products in this package..."
+            placeholder={`Filter products in ${packageName}...`}
             className="w-full pl-9 pr-3 py-1.5 bg-white text-slate-800 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
           />
         </div>
@@ -125,7 +125,7 @@ export const DataTable: React.FC<DataTableProps> = ({
                 className="py-3 px-4 sm:px-6 cursor-pointer hover:bg-slate-200/50 transition-colors select-none w-36"
               >
                 <div className="flex items-center gap-1.5">
-                  <span>Bulk Code</span>
+                  <span>Bulk No.</span>
                   <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                 </div>
               </th>
@@ -164,13 +164,17 @@ export const DataTable: React.FC<DataTableProps> = ({
                       </span>
                     </td>
                     <td className="py-3.5 px-4 sm:px-6 text-center">
-                      {p.status === 'Removed' ? (
+                      {p.isAddition || p.status === 'Addition' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                          Addition
+                        </span>
+                      ) : p.status === 'Removed' ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
                           Removed
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
-                          Active
+                          {p.status || 'In system'}
                         </span>
                       )}
                     </td>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActiveTab, ExplorerData, Product, PackageItem } from '../types';
 import { StatCard } from '../components/StatCard';
+import { dataService } from '../services/dataService';
 import {
   Box,
   Layers,
@@ -10,7 +11,7 @@ import {
   Sparkles,
   Link2,
   PieChart,
-  PlusCircle,
+  Download,
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -36,9 +37,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .sort((a, b) => b.productCount - a.productCount)
     .slice(0, 5);
 
-  const activeCount = stats.activeProducts ?? products.filter((p) => p.status === 'Active').length;
   const additionsCount = stats.additionsProducts ?? products.filter((p) => p.isAddition).length;
-  const removedCount = stats.removedProducts ?? products.filter((p) => p.status === 'Removed').length;
+  const inSystemCount = stats.inSystemProducts ?? (products.length - additionsCount);
+  const unassignedCount = stats.unassignedProducts ?? products.filter((p) => p.packageCount === 0).length;
 
   return (
     <div className="space-y-10 py-6">
@@ -59,7 +60,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </h1>
 
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed font-medium">
-            Explore Archroma's unified portfolio across the Master List and Changelog Additions. Discover mapped Packages, Supersystems, Brands, and Technology Groups.
+            Explore Archroma's complete portfolio across all Platforms and Sub-Platforms. Discover mapped Packages, Supersystems, and Product statuses.
           </p>
         </div>
 
@@ -86,7 +87,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </h2>
 
               <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                Search across all {products.length} products by description, Brand, or Bulk code to see all mapped Packages.
+                Search across all {products.length} products by description, Bulk code, or Platform to see all mapped Packages.
               </p>
             </div>
 
@@ -116,7 +117,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </h2>
 
               <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                Explore all {packages.length} Packages and Supersystems, inspect mapped items, and export formatted CSVs.
+                Explore all {packages.length} Packages and Supersystems, filter by Platform, inspect mapped items, and export CSVs.
               </p>
             </div>
 
@@ -131,21 +132,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* KPI Section */}
       <div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-teal-600" />
             Portfolio Metrics & Highlights
           </h2>
-          <span className="text-xs text-slate-500 font-medium font-mono">
-            Source: Master List + Changelog Additions (Validated)
-          </span>
+          <button
+            type="button"
+            onClick={() => dataService.downloadSourceFile()}
+            title="Download source Excel file"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 text-slate-600 hover:text-teal-800 border border-slate-200/80 hover:border-teal-300 text-xs font-medium font-mono transition-colors shadow-2xs cursor-pointer"
+          >
+            <span>Source: {data.sourceFile || 'SuperSystems_Package_Product_View_15.12.2026.xlsx'}</span>
+            <Download className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard
             title="Total Products"
             value={stats.totalProducts}
-            subtitle={`${activeCount} Active (${additionsCount} Additions) · ${removedCount} Removed`}
+            subtitle={`${inSystemCount} In system · ${additionsCount} Additions${unassignedCount > 0 ? ` (${unassignedCount} unassigned)` : ''}`}
             icon={Box}
             iconBgColor="bg-teal-50"
             iconColor="text-teal-700"
@@ -155,7 +162,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <StatCard
             title="Packages & Supersystems"
             value={stats.totalPackages}
-            subtitle="65 Target Portfolios"
+            subtitle={`${stats.totalPackages} Target Portfolios`}
             icon={Layers}
             iconBgColor="bg-indigo-50"
             iconColor="text-indigo-700"
@@ -241,20 +248,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </span>
                       {p.isAddition ? (
                         <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-100 text-indigo-900 shrink-0">
-                          New Addition
-                        </span>
-                      ) : p.status === 'Removed' ? (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0">
-                          Removed
+                          Addition
                         </span>
                       ) : (
                         <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
-                          Active
+                          {p.status || 'In system'}
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-500 font-mono mt-0.5">
-                      Bulk: {p.bulk} {p.brand ? `· Brand: ${p.brand}` : ''}
+                    <div className="text-xs text-slate-500 font-mono mt-0.5 truncate">
+                      Bulk: {p.bulk} {p.platform ? `· ${p.platform}` : ''}
                     </div>
                   </div>
                   <div className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold font-mono shrink-0">
@@ -296,12 +299,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <div className="text-sm font-bold text-slate-800 group-hover:text-indigo-800 truncate">
                       {pkg.name}
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                    <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                       <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
                         pkg.category === 'Super System' ? 'bg-cyan-100 text-cyan-800' : 'bg-emerald-100 text-emerald-800'
                       }`}>
                         {pkg.category}
                       </span>
+                      {pkg.mainPlatform && (
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          {pkg.mainPlatform}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold font-mono shrink-0">

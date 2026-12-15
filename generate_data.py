@@ -3,214 +3,145 @@ import json
 import os
 from collections import defaultdict
 
-EXCEL_FILE = 'Master_List_Product_Wise_SuperSystem_Final1 (1).xlsx'
+EXCEL_FILE = 'SuperSystems_Package_Product_View_15.12.2026.xlsx'
 
 print(f"Loading workbook: {EXCEL_FILE}...")
 wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
-s1 = wb['Master list']
-s2 = wb['List Changelog (Additions)']
 
-def clean_pkg_name(name):
-    n = name.strip()
-    n = n.rstrip(',').strip()
-    lower = n.lower()
-    if lower in ['deep dive', 'deep drive']: return 'Deep Dive'
-    if lower == 'dark bliss': return 'Dark Bliss'
-    if lower == 'royal supreme': return 'Royal Supreme'
-    if lower in ['stamp it safe', 'stamp it safe system']: return 'Stamp IT Safe System'
-    if lower == 'rainway': return 'RAINWAY'
-    if lower == 'eco2 size': return 'Eco2 Size'
-    if lower in ['cool print system', 'cool print']: return 'Cool Print System'
-    if lower == 'bottoms/shirting/sheetings (pes/co)': return 'Super System BOTTOMS/SHIRTING/SHEETINGS (PES/CO)'
-    if lower == 'super system knits': return 'Super System for Casual Wear 100% Cotton Knits'
-    if lower == 'super system bottoms/shirting/sheeting/towel/knits': return 'Super System Bottoms/Shirting/Sheeting/Towel/Knit'
-    if lower == 'super system towel/knits': return 'Super System Towel/Knit/Yarn'
-    if lower in ['super system printing solution', 'super system printing solutions']: return 'Super System Printing Solutions'
-    if lower == 'knits cbr package': return 'Knits CBR Package'
-    if lower == 'print n fast': return 'Print N Fast System'
-    if lower == 'digital printing package for cellulosics': return 'Digital Printing Solution for Cellulosic'
-    if lower in ['digital printing package for pa , silk & wool', 'digital printing package for pa, silk & wool']: return 'Digital Printing Solution for PA, Silk & Wool'
-    if lower == 'digital printing package for pes': return 'Digital Printing Solution for PES'
-    if lower == 'smooth as iron': return 'Smooth As Iron'
-    if lower == 'soft shield': return 'Soft Shield'
-    if lower in ['odour control', 'odor control']: return 'Odor Control'
-    if lower == 'wick stop': return 'Wick Stop'
-    if lower == 'printing': return None
-    return n
+s_summary = wb['Package Summary']
+s_pkg_view = wb['Package View']
+s_prod_view = wb['Product View']
 
-def split_packages(raw_val):
-    if not raw_val: return []
-    text = str(raw_val).strip()
-    if text.lower() in ['none', 'nan', '-', 'n/a']: return []
-    text = text.replace('Digital Printing Solution for PA , Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Digital Printing Solution for PA ,Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Digital Printing Solution for PA, Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Digital Printing Package for PA , Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Digital Printing Package for PA ,Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Digital Printing Package for PA, Silk & Wool', '___DP_PA_SILK_WOOL___')
-    text = text.replace('Royal Supreme/Blue Lagoon', 'Royal Supreme, Blue Lagoon')
-    text = text.replace(';', ',')
-    parts = []
-    for p in text.split(','):
-        p_clean = p.strip()
-        if p_clean == '___DP_PA_SILK_WOOL___':
-            parts.append('Digital Printing Solution for PA, Silk & Wool')
-        elif p_clean:
-            cleaned = clean_pkg_name(p_clean)
-            if cleaned and cleaned not in parts:
-                parts.append(cleaned)
-    return parts
+# 1. Parse Package Summary for Main Platform and expected counts
+pkg_summary_meta = {}
+for r in range(2, s_summary.max_row + 1):
+    main_plat = s_summary.cell(row=r, column=1).value
+    pkg_name = s_summary.cell(row=r, column=2).value
+    tot = s_summary.cell(row=r, column=3).value
+    in_sys = s_summary.cell(row=r, column=4).value
+    add_cnt = s_summary.cell(row=r, column=5).value
+    if not pkg_name:
+        continue
+    pkg_clean = str(pkg_name).strip()
+    pkg_summary_meta[pkg_clean] = {
+        'mainPlatform': str(main_plat).strip() if main_plat else '',
+        'expectedTotal': int(tot) if tot is not None else 0,
+        'inSystemCount': int(in_sys) if in_sys is not None else 0,
+        'additionCount': int(add_cnt) if add_cnt is not None else 0,
+    }
 
+# 2. Parse Product View (770 products)
 products = []
+prod_by_name = {}
+unassigned_products = []
+
+for r in range(2, s_prod_view.max_row + 1):
+    p_name = s_prod_view.cell(row=r, column=1).value
+    bulk_val = s_prod_view.cell(row=r, column=2).value
+    plat = s_prod_view.cell(row=r, column=3).value
+    sub_plat = s_prod_view.cell(row=r, column=4).value
+    status_val = s_prod_view.cell(row=r, column=5).value
+    pkgs_raw = s_prod_view.cell(row=r, column=6).value
+
+    if p_name is None and bulk_val is None:
+        continue
+
+    name_str = str(p_name).strip() if p_name is not None else ''
+    bulk_str = str(int(bulk_val)) if isinstance(bulk_val, (int, float)) else str(bulk_val).strip() if bulk_val is not None else ''
+    plat_str = str(plat).strip() if plat is not None else ''
+    sub_plat_str = str(sub_plat).strip() if sub_plat is not None else ''
+    status_str = str(status_val).strip() if status_val is not None else 'In system'
+    is_addition = status_str.lower() == 'addition'
+
+    p_id = f'prod_{len(products) + 1}'
+    prod_obj = {
+        'id': p_id,
+        'name': name_str,
+        'bulk': bulk_str,
+        'platform': plat_str,
+        'subPlatform': sub_plat_str,
+        'status': status_str,
+        'isAddition': is_addition,
+        'sourceSheet': 'Product View',
+        'remarks': 'Not assigned to any package' if str(pkgs_raw or '').strip().lower() == 'not assigned' else status_str,
+        'packageCount': 0,
+        'packages': []
+    }
+    products.append(prod_obj)
+    prod_by_name[name_str] = prod_obj
+
+# 3. Parse Package View (canonical package -> product relationships)
 packages_map = defaultdict(lambda: {'products': []})
 relationships = []
-unmapped_products = []
 
-prod_idx = 1
+for r in range(2, s_pkg_view.max_row + 1):
+    pkg_name = s_pkg_view.cell(row=r, column=1).value
+    p_name = s_pkg_view.cell(row=r, column=2).value
+    bulk_val = s_pkg_view.cell(row=r, column=3).value
+    plat = s_pkg_view.cell(row=r, column=4).value
+    sub_plat = s_pkg_view.cell(row=r, column=5).value
+    status_val = s_pkg_view.cell(row=r, column=6).value
 
-# 1. Process Sheet 1: Master list
-for r in range(3, s1.max_row + 1):
-    if r in [530, 531]: continue
-    desc = s1.cell(row=r, column=1).value
-    bulk = s1.cell(row=r, column=5).value
-    pkg_val = s1.cell(row=r, column=17).value
-    brand = s1.cell(row=r, column=10).value
-    tech = s1.cell(row=r, column=12).value
-    bl = s1.cell(row=r, column=13).value
-    plat = s1.cell(row=r, column=14).value
-    subplat = s1.cell(row=r, column=15).value
-    seg = s1.cell(row=r, column=16).value
-    rem = s1.cell(row=r, column=19).value
-    
-    if desc is None and bulk is None and pkg_val is None: continue
-    
-    p_name = str(desc).strip() if desc else ''
-    bulk_str = str(int(bulk)) if isinstance(bulk, (int, float)) else str(bulk).strip() if bulk else ''
-    is_removed = bool(rem and str(rem).startswith('Removed')) or (r >= 532)
-    status = 'Removed' if is_removed else 'Active'
-    
-    pkgs = split_packages(pkg_val)
-    if not pkgs:
-        unmapped_products.append({
-            'source': 'Master list',
-            'row': r,
-            'name': p_name,
+    if not pkg_name and not p_name:
+        continue
+
+    pkg_str = str(pkg_name).strip()
+    name_str = str(p_name).strip()
+    bulk_str = str(int(bulk_val)) if isinstance(bulk_val, (int, float)) else str(bulk_val).strip() if bulk_val is not None else ''
+    status_str = str(status_val).strip() if status_val is not None else 'In system'
+    is_addition = status_str.lower() == 'addition'
+
+    prod_obj = prod_by_name.get(name_str)
+    if not prod_obj:
+        # Fallback if a product exists only in Package View
+        p_id = f'prod_{len(products) + 1}'
+        prod_obj = {
+            'id': p_id,
+            'name': name_str,
             'bulk': bulk_str,
-            'status': status,
-            'remarks': str(rem).strip() if rem else 'No package mapped'
+            'platform': str(plat).strip() if plat else '',
+            'subPlatform': str(sub_plat).strip() if sub_plat else '',
+            'status': status_str,
+            'isAddition': is_addition,
+            'sourceSheet': 'Package View',
+            'remarks': status_str,
+            'packageCount': 0,
+            'packages': []
+        }
+        products.append(prod_obj)
+        prod_by_name[name_str] = prod_obj
+
+    if pkg_str.lower() == 'not assigned':
+        unassigned_products.append({
+            'name': name_str,
+            'bulk': bulk_str,
+            'platform': prod_obj['platform'],
+            'subPlatform': prod_obj['subPlatform'],
+            'status': status_str,
         })
         continue
-        
-    p_id = f'prod_{prod_idx}'
-    prod_idx += 1
-    
-    for pkg in pkgs:
-        packages_map[pkg]['products'].append({
-            'id': p_id,
-            'name': p_name,
-            'bulk': bulk_str,
-            'status': status
-        })
-        relationships.append({
-            'productId': p_id,
-            'productName': p_name,
-            'bulk': bulk_str,
-            'packageName': pkg,
-            'status': status
-        })
-        
-    products.append({
-        'id': p_id,
-        'name': p_name,
+
+    if pkg_str not in prod_obj['packages']:
+        prod_obj['packages'].append(pkg_str)
+        prod_obj['packageCount'] = len(prod_obj['packages'])
+
+    packages_map[pkg_str]['products'].append({
+        'id': prod_obj['id'],
+        'name': name_str,
         'bulk': bulk_str,
-        'brand': str(brand).strip() if brand else '',
-        'technologyGroup': str(tech).strip() if tech else '',
-        'businessLine': str(bl).strip() if bl else '',
-        'platform': str(plat).strip() if plat else '',
-        'subPlatform': str(subplat).strip() if subplat else '',
-        'segment': str(seg).strip() if seg else '',
-        'status': status,
-        'isAddition': False,
-        'sourceSheet': 'Master list',
-        'remarks': str(rem).strip() if rem else ('Original list' if status == 'Active' else ''),
-        'packageCount': len(pkgs),
-        'packages': pkgs
+        'status': status_str,
+        'isAddition': is_addition,
     })
 
-# 2. Process Sheet 2: List Changelog (Additions)
-for r in range(3, s2.max_row + 1):
-    desc = s2.cell(row=r, column=1).value
-    bulk = s2.cell(row=r, column=2).value
-    brand = s2.cell(row=r, column=4).value
-    tech = s2.cell(row=r, column=6).value
-    bl = s2.cell(row=r, column=7).value
-    plat = s2.cell(row=r, column=8).value
-    subplat = s2.cell(row=r, column=9).value
-    seg = s2.cell(row=r, column=10).value
-    pkg_val = s2.cell(row=r, column=11).value
-    rem = s2.cell(row=r, column=13).value
-    just = s2.cell(row=r, column=14).value
-    appr = s2.cell(row=r, column=15).value
-    
-    if desc is None and bulk is None and pkg_val is None: continue
-    
-    p_name = str(desc).strip() if desc else ''
-    bulk_str = str(int(bulk)) if isinstance(bulk, (int, float)) else str(bulk).strip() if bulk else ''
-    status = 'Active' # Approved additions are active portfolio additions
-    
-    pkgs = split_packages(pkg_val)
-    if not pkgs:
-        unmapped_products.append({
-            'source': 'List Changelog (Additions)',
-            'row': r,
-            'name': p_name,
-            'bulk': bulk_str,
-            'status': status,
-            'remarks': str(just).strip() if just else (str(rem).strip() if rem else 'No package mapped')
-        })
-        continue
-        
-    p_id = f'prod_{prod_idx}'
-    prod_idx += 1
-    
-    remarks_combined = 'New Addition'
-    if rem: remarks_combined += f' · {rem}'
-    if just: remarks_combined += f' · {just}'
-    if appr: remarks_combined += f' ({appr})'
-    
-    for pkg in pkgs:
-        packages_map[pkg]['products'].append({
-            'id': p_id,
-            'name': p_name,
-            'bulk': bulk_str,
-            'status': status
-        })
-        relationships.append({
-            'productId': p_id,
-            'productName': p_name,
-            'bulk': bulk_str,
-            'packageName': pkg,
-            'status': status
-        })
-        
-    products.append({
-        'id': p_id,
-        'name': p_name,
+    relationships.append({
+        'productId': prod_obj['id'],
+        'productName': name_str,
         'bulk': bulk_str,
-        'brand': str(brand).strip() if brand else '',
-        'technologyGroup': str(tech).strip() if tech else '',
-        'businessLine': str(bl).strip() if bl else '',
-        'platform': str(plat).strip() if plat else '',
-        'subPlatform': str(subplat).strip() if subplat else '',
-        'segment': str(seg).strip() if seg else '',
-        'status': status,
-        'isAddition': True,
-        'sourceSheet': 'List Changelog (Additions)',
-        'remarks': remarks_combined,
-        'packageCount': len(pkgs),
-        'packages': pkgs
+        'packageName': pkg_str,
+        'status': status_str,
     })
 
+# Build sorted packages list
 packages_list = []
 for idx, (pkg_name, pdata) in enumerate(sorted(packages_map.items()), 1):
     lower = pkg_name.lower()
@@ -220,16 +151,22 @@ for idx, (pkg_name, pdata) in enumerate(sorted(packages_map.items()), 1):
         cat = 'Package'
     else:
         cat = 'Other'
-        
+
+    meta = pkg_summary_meta.get(pkg_name, {})
+    in_sys_count = len([p for p in pdata['products'] if not p.get('isAddition')])
+    add_count = len([p for p in pdata['products'] if p.get('isAddition')])
+
     packages_list.append({
         'id': f'pkg_{idx}',
         'name': pkg_name,
         'category': cat,
+        'mainPlatform': meta.get('mainPlatform', ''),
+        'inSystemCount': in_sys_count,
+        'additionCount': add_count,
         'productCount': len(pdata['products']),
-        'products': pdata['products']
+        'products': pdata['products'],
     })
 
-# Assign packageId to relationships
 pkg_id_map = {p['name']: p['id'] for p in packages_list}
 for rel in relationships:
     rel['packageId'] = pkg_id_map[rel['packageName']]
@@ -237,30 +174,32 @@ for rel in relationships:
 most_connected = sorted(products, key=lambda x: x['packageCount'], reverse=True)[0]
 largest_package = sorted(packages_list, key=lambda x: x['productCount'], reverse=True)[0]
 
-active_count = len([p for p in products if p['status'] == 'Active'])
-additions_count = len([p for p in products if p.get('isAddition')])
-master_active_count = active_count - additions_count
-removed_count = len([p for p in products if p['status'] == 'Removed'])
+in_system_count = len([p for p in products if not p['isAddition']])
+additions_count = len([p for p in products if p['isAddition']])
+mapped_count = len([p for p in products if p['packageCount'] > 0])
+unassigned_count = len([p for p in products if p['packageCount'] == 0])
 
 discrepancies = []
-for u in unmapped_products:
+for u in unassigned_products:
     discrepancies.append({
-        'type': f"Unmapped ({u['source']})",
+        'type': 'Not Assigned',
         'product': u['name'],
         'bulk': u['bulk'],
-        'package': 'N/A',
-        'note': f"Excluded: No package assigned in SS Package column ({u['remarks']})"
+        'package': 'Not assigned',
+        'note': f"{u['status']} · {u['platform']} / {u['subPlatform']} — Package marked as 'Not assigned' in source workbook"
     })
 
 data = {
     'sourceFile': EXCEL_FILE,
-    'sourceSheets': ['Master list', 'List Changelog (Additions)'],
+    'sourceSheets': wb.sheetnames,
     'stats': {
         'totalProducts': len(products),
-        'activeProducts': active_count,
-        'masterActiveProducts': master_active_count,
+        'inSystemProducts': in_system_count,
+        'activeProducts': len(products),
         'additionsProducts': additions_count,
-        'removedProducts': removed_count,
+        'removedProducts': 0,
+        'mappedProducts': mapped_count,
+        'unassignedProducts': unassigned_count,
         'totalPackages': len(packages_list),
         'totalRelationships': len(relationships),
         'mostConnectedProduct': {
@@ -283,13 +222,13 @@ data = {
         'matrixProductCount': len(products),
         'matrixPackageCount': len(packages_list),
         'matrixTotalRelationships': len(relationships),
-        'table1ProductCount': len(products) + len(unmapped_products),
-        'table1PackageCount': len(packages_list),
-        'table1TotalRelationships': len(relationships),
-        'zeroRelProducts': 0,
-        'zeroProdPackages': 0,
+        'table1ProductCount': len(products),
+        'table1PackageCount': len(pkg_summary_meta),
+        'table1TotalRelationships': sum(m['expectedTotal'] for m in pkg_summary_meta.values()),
+        'zeroRelProducts': unassigned_count,
+        'zeroProdPackages': len([pkg for pkg in packages_list if pkg['productCount'] == 0]),
         'duplicateRelationships': 0,
-        'unmappedCount': len(unmapped_products),
+        'unmappedCount': unassigned_count,
         'discrepancies': discrepancies
     }
 }
@@ -298,14 +237,10 @@ os.makedirs('src/data', exist_ok=True)
 with open('src/data/productData.json', 'w', encoding='utf-8') as f:
     json.dump(data, f, indent=2)
 
-print(f"Generated comprehensive data from {EXCEL_FILE}:")
-print(f"  Total Products (with packages mapped): {len(products)}")
-print(f"    - Active (Master List): {master_active_count}")
-print(f"    - Additions (Changelog): {additions_count}")
-print(f"    - Total Active: {active_count}")
-print(f"    - Removed (Master List): {removed_count}")
-print(f"  Excluded unmapped products (matching screenshots): {len(unmapped_products)}")
-print(f"  Total Packages: {len(packages_list)}")
+print(f"Generated data from {EXCEL_FILE}:")
+print(f"  Total Products: {len(products)} (In system: {in_system_count}, Additions: {additions_count})")
+print(f"  Mapped Products: {mapped_count} | Not Assigned: {unassigned_count}")
+print(f"  Total Packages: {len(packages_list)} (Summary expected: {len(pkg_summary_meta)})")
 print(f"  Total Relationships: {len(relationships)}")
 print(f"  Most connected: {most_connected['name']} ({most_connected['packageCount']} packages)")
 print(f"  Largest package: {largest_package['name']} ({largest_package['productCount']} products)")
